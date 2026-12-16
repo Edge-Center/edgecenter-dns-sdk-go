@@ -262,6 +262,30 @@ func TestClient_DeleteRRSetRecord_Update(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestClient_DeleteRRSetRecord_KeepsGeoDNSLink(t *testing.T) {
+	mux, client := setupTest(t)
+
+	var sent RRSet
+	mux.HandleFunc("/v2/zones/example.com/www.example.com/A",
+		func(rw http.ResponseWriter, req *http.Request) {
+			switch req.Method {
+			case http.MethodGet:
+				_, _ = rw.Write([]byte(`{"ttl":10,"meta":{"geodns_link":"cl-42.edgecdn.ru"},` +
+					`"resource_records":[{"content":["1.2.3.4"]},{"content":["5.6.7.8"]}]}`))
+			case http.MethodPut:
+				_ = json.NewDecoder(req.Body).Decode(&sent)
+			default:
+				http.Error(rw, "wrong method", http.StatusMethodNotAllowed)
+			}
+		})
+
+	err := client.DeleteRRSetRecord(context.Background(), "example.com", "www.example.com", "A", "1.2.3.4")
+	require.NoError(t, err)
+
+	assert.Equal(t, []ResourceRecord{{Content: []interface{}{"5.6.7.8"}}}, sent.Records)
+	assert.Equal(t, &Meta{GeoDNSLink: "cl-42.edgecdn.ru"}, sent.Meta)
+}
+
 func TestClient_DeleteRRSet(t *testing.T) {
 	mux, client := setupTest(t)
 
