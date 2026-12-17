@@ -579,6 +579,59 @@ func TestResourceRecordMetaJSONUnmarshal(t *testing.T) {
 	}
 }
 
+func TestRRSetMetaJSONRoundTrip(t *testing.T) {
+	failover := &FailoverMeta{Protocol: "TCP", Port: 80, Frequency: 30, Timeout: 5}
+	failoverJSON := `"failover":{"protocol":"TCP","port":80,"frequency":30,"timeout":5}`
+
+	tests := []struct {
+		name string
+		raw  string
+		want Meta
+	}{
+		{
+			name: "geodns link",
+			raw:  `{"geodns_link":"cl-42.edgecdn.ru"}`,
+			want: Meta{GeoDNSLink: "cl-42.edgecdn.ru"},
+		},
+		{
+			name: "geodns link with failover",
+			raw:  `{` + failoverJSON + `,"geodns_link":"cl-42.edgecdn.ru"}`,
+			want: Meta{Failover: failover, GeoDNSLink: "cl-42.edgecdn.ru"},
+		},
+		{
+			name: "failover only",
+			raw:  `{` + failoverJSON + `}`,
+			want: Meta{Failover: failover},
+		},
+		{
+			name: "empty",
+			raw:  `{}`,
+			want: Meta{},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			raw := `{"ttl":300,"resource_records":[],"filters":[],"meta":` + tt.raw + `}`
+
+			var rrSet RRSet
+			if err := json.Unmarshal([]byte(raw), &rrSet); err != nil {
+				t.Fatalf("json.Unmarshal() error = %v", err)
+			}
+			if rrSet.Meta == nil || !reflect.DeepEqual(*rrSet.Meta, tt.want) {
+				t.Fatalf("meta = %+v, want %+v", rrSet.Meta, tt.want)
+			}
+
+			got, err := json.Marshal(rrSet)
+			if err != nil {
+				t.Fatalf("json.Marshal() error = %v", err)
+			}
+			if string(got) != raw {
+				t.Fatalf("json.Marshal() = %s, want %s", got, raw)
+			}
+		})
+	}
+}
+
 func TestNewResourceMetaRegions(t *testing.T) {
 	type args struct {
 		regions []string

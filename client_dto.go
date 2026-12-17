@@ -11,7 +11,8 @@ import (
 
 // Meta dto to read meta
 type Meta struct {
-	Failover *FailoverMeta `json:"failover,omitempty"`
+	Failover   *FailoverMeta `json:"failover,omitempty"`
+	GeoDNSLink string        `json:"geodns_link,omitempty"`
 }
 
 // ListZones dto to read list of zones from API
